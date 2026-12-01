@@ -1,6 +1,11 @@
 export const RECIPES = {
-  ward: { name: 'Ember Ward', short: 'glows back at the dark', costs: { wood: 2, stone: 2, fiber: 1 } },
-  shelter: { name: 'Kindle shelter', short: 'makes a safe pocket at night', costs: { wood: 4, stone: 2, fiber: 3 } },
+  campfire: { name: 'Campfire', short: 'light radius + warmth', costs: { wood: 4, stone: 3, fiber: 1 } },
+  torch: { name: 'Torch ×2', short: 'portable light for a risky run', costs: { wood: 1, fiber: 1 } },
+  shelter: { name: 'Shelter', short: 'heals inside; blocks attacks', costs: { wood: 6, stone: 2, fiber: 4 } },
+  wall: { name: 'Wall segment', short: 'a barrier that buys time', costs: { wood: 3, stone: 1 } },
+  cooked: { name: 'Cooked food', short: 'big hunger + warmth recovery', costs: { berries: 1, wood: 1 } },
+  tool: { name: 'Stone tool', short: 'gather two resources at once', costs: { wood: 2, stone: 3, fiber: 1 } },
+  chest: { name: 'Storage chest', short: 'stash gathered supplies at camp', costs: { wood: 5, stone: 2 } },
 };
 
 function canPay(inventory, costs) {
@@ -15,17 +20,16 @@ export function costText(costs) {
   return Object.entries(costs).map(([name, amount]) => `${amount} ${name}`).join('  ·  ');
 }
 
-export function craftWard(inventory) {
-  if (!canPay(inventory, RECIPES.ward.costs)) return false;
-  pay(inventory, RECIPES.ward.costs);
-  inventory.add('ember', 1);
+export function craftRecipe(inventory, id) {
+  const recipe = RECIPES[id];
+  if (!recipe || !canPay(inventory, recipe.costs)) return false;
+  pay(inventory, recipe.costs);
+  if (id === 'torch') inventory.add('torch', 2);
+  if (id === 'cooked') inventory.add('cooked', 1);
+  if (id === 'tool') inventory.add('tool', 1);
   return true;
 }
 
-export function buildShelter(inventory) {
-  if (!canPay(inventory, RECIPES.shelter.costs)) return false;
-  pay(inventory, RECIPES.shelter.costs);
-  return true;
-}
+export function buildShelter(inventory) { return craftRecipe(inventory, 'shelter'); }
 
 export function canCraft(inventory, recipe) { return canPay(inventory, recipe.costs); }

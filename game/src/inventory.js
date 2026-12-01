@@ -1,6 +1,8 @@
-const ORDER = ['wood', 'stone', 'fiber', 'berries', 'ember'];
-const LABELS = { wood: 'Driftwood', stone: 'Flint', fiber: 'Reed fiber', berries: 'Bramble berries', ember: 'Ember Ward' };
-const SYMBOLS = { wood: '▰', stone: '◆', fiber: '〽', berries: '✦', ember: '✹' };
+const ORDER = ['wood', 'stone', 'berries', 'fiber', 'cooked', 'torch', 'tool'];
+const LABELS = {
+  wood: 'Wood', stone: 'Stone', berries: 'Berries', fiber: 'Fiber', cooked: 'Cooked food', torch: 'Torch', tool: 'Stone tool',
+};
+const SYMBOLS = { wood: '▰', stone: '◆', berries: '✦', fiber: '〽', cooked: '●', torch: '♨', tool: '⛏' };
 
 export function createInventory(seed = {}) {
   const items = Object.fromEntries(ORDER.map((name) => [name, Math.max(0, seed[name] ?? 0)]));

@@ -1,79 +1,106 @@
 import { DAY_LENGTH, phaseFor } from './config.js';
 import { createInventory } from './inventory.js';
-import { createMurkling } from './enemies.js';
+import { createWolf } from './enemies.js';
 import { createPlayer } from './player.js';
 
 function common(state) {
   state.over = false;
+  state.victory = false;
   state.flash = null;
   state.fx = [];
-  state.day = 4;
-  state.panel = 'field';
   state.target = null;
+  state.selectedRecipe = 'campfire';
+  state.weatherTimer = 999;
+  state.wolves = [];
+}
+
+function base(state, player, inventory, campfire, shelter, chest, walls, wolves) {
+  state.player = player;
+  state.inventory = createInventory(inventory);
+  state.campfire = campfire;
+  state.shelter = shelter;
+  state.chest = chest;
+  state.walls = walls;
+  state.torches = [];
+  state.wolves = wolves;
+  state.enemy = wolves[0] ?? null;
+  state.nodes.forEach((node) => { node.depleted = false; });
 }
 
 export function stageShot(name, world) {
   const { state } = world;
   common(state);
-  if (name === 'day') {
-    state.time = DAY_LENGTH * 0.43;
+  if (name === 'cover') {
+    state.time = DAY_LENGTH * .34;
     state.phase = phaseFor(state.time);
-    state.player = createPlayer(860, 650);
-    state.player.health = 96; state.player.hunger = 78;
-    state.inventory = createInventory({ wood: 1, stone: 0, fiber: 2, berries: 2, ember: 0 });
-    state.shelter = null; state.wardCharges = 0;
-    state.enemy = createMurkling(1240, 500);
-    state.nodes.forEach((node) => { node.depleted = false; });
-    state.message = 'Daylight run  ·  walk to a node and press E or click';
+    state.day = 1; state.nights = 0; state.weather = 'clear'; state.panel = 'field';
+    const player = createPlayer(805, 690); player.health = 94; player.hunger = 78; player.stamina = 88; player.warmth = 91;
+    base(state, player, { wood: 6, stone: 4, fiber: 5, berries: 4, cooked: 1, torch: 1, tool: 1 },
+      { x: 650, y: 720, radius: 178, fuel: 82, lit: true },
+      { x: 515, y: 650, radius: 128 }, { x: 570, y: 790, stored: 9 },
+      [{ x: 475, y: 830, health: 100 }, { x: 610, y: 840, health: 100 }],
+      [createWolf(1510, 500, 0)]);
+    state.focusNode = 0;
+    state.actionHint = 'E  GATHER PINE TREE  ·  C CRAFT';
+    state.message = 'DAYLIGHT GATHER  ·  trees, rocks, berries, and reeds feed the camp';
     state.messageTimer = 999;
-    state.lastAction = 'Gather a bough before dusk';
-    state.fx = [{ text: 'GLOWING RESOURCE', x: 885, y: 580, color: '#ffd27d', timer: 999 }];
+    state.lastAction = 'Mid-gather · pine tree marked  ·  tool doubles each haul';
+    state.fx = [{ text: 'PINE TREE  ·  E GATHER', x: 790, y: 550, color: '#ffd27d', timer: 999 }, { text: 'BASE CAMP', x: 650, y: 668, color: '#ffbd70', timer: 999 }];
     return { screen: 'play', best: 0 };
   }
   if (name === 'night') {
-    state.time = DAY_LENGTH * 0.89;
+    state.time = DAY_LENGTH * .89;
     state.phase = phaseFor(state.time);
-    state.player = createPlayer(1040, 670);
-    state.player.health = 62; state.player.hunger = 54;
-    state.inventory = createInventory({ wood: 2, stone: 2, fiber: 2, berries: 1, ember: 1 });
-    state.shelter = { x: 875, y: 550, radius: 120 }; state.wardCharges = 1;
-    state.enemy = createMurkling(1415, 600);
-    state.message = 'NIGHT WATCH  ·  the Murkling is inside the lantern line';
+    state.day = 2; state.nights = 1; state.weather = 'clear'; state.panel = 'field';
+    const player = createPlayer(1015, 700); player.health = 58; player.hunger = 44; player.stamina = 52; player.warmth = 39;
+    base(state, player, { wood: 3, stone: 3, fiber: 3, berries: 2, cooked: 1, torch: 1, tool: 1 },
+      { x: 900, y: 700, radius: 178, fuel: 64, lit: true },
+      { x: 725, y: 575, radius: 128 }, { x: 760, y: 805, stored: 14 },
+      [{ x: 710, y: 835, health: 100 }, { x: 870, y: 850, health: 100 }],
+      [createWolf(1195, 590, 0), createWolf(1235, 805, 1), createWolf(1325, 690, 2)]);
+    state.focusNode = null;
+    state.actionHint = 'F  EAT MEAL  ·  E  ADD WOOD  ·  STAY IN FIRELIGHT';
+    state.message = 'NIGHT 2  ·  SHADOW WOLVES CIRCLE THE FIRELIGHT';
     state.messageTimer = 999;
-    state.lastAction = 'Murkling trail spotted';
-    state.fx = [{ text: 'WARD CHARGES 01', x: 1010, y: 575, color: '#ffbe70', timer: 999 }];
+    state.lastAction = 'Health under pressure · firelight holds the wolf line';
+    state.fx = [{ text: 'FIRELIGHT RADIUS', x: 900, y: 500, color: '#ffbd70', timer: 999 }, { text: 'SHADOW WOLVES', x: 1260, y: 520, color: '#8fe4e2', timer: 999 }, { text: 'WARMTH LOW', x: 1015, y: 760, color: '#ff9a78', timer: 999 }];
     return { screen: 'play', best: 0 };
   }
   if (name === 'craft') {
-    state.time = DAY_LENGTH * 0.71;
+    state.time = DAY_LENGTH * .53;
     state.phase = phaseFor(state.time);
-    state.player = createPlayer(1060, 650);
-    state.player.health = 88; state.player.hunger = 69;
-    state.inventory = createInventory({ wood: 7, stone: 5, fiber: 5, berries: 3, ember: 1 });
-    state.shelter = { x: 890, y: 540, radius: 120 }; state.wardCharges = 3;
-    state.enemy = createMurkling(1430, 460);
-    state.message = 'CRAFTING WINDOW  ·  spend gathered material before the sky turns';
+    state.day = 2; state.nights = 1; state.weather = 'clear'; state.panel = 'craft';
+    const player = createPlayer(1030, 700); player.health = 86; player.hunger = 67; player.stamina = 78; player.warmth = 75;
+    base(state, player, { wood: 12, stone: 10, fiber: 8, berries: 6, cooked: 2, torch: 1, tool: 1 },
+      { x: 900, y: 700, radius: 178, fuel: 82, lit: true },
+      { x: 690, y: 570, radius: 128 }, { x: 740, y: 810, stored: 10 },
+      [{ x: 720, y: 850, health: 100 }, { x: 890, y: 850, health: 100 }],
+      [createWolf(1510, 475, 0)]);
+    state.selectedRecipe = 'campfire';
+    state.focusNode = null;
+    state.actionHint = 'CRAFT MENU OPEN  ·  CLICK A RECIPE';
+    state.message = 'CRAFTING WINDOW  ·  choose the trade-off that keeps night two survivable';
     state.messageTimer = 999;
-    state.lastAction = 'Ember Ward forged · kindle shelter standing';
-    state.panel = 'craft';
-    state.fx = [{ text: 'SHELTER RAISED', x: 890, y: 485, color: '#8de4aa', timer: 999 }, { text: 'EMBER WARD READY', x: 1060, y: 575, color: '#ffbe70', timer: 999 }];
+    state.lastAction = 'Campfire + shelter already built · materials ready for the next choice';
+    state.fx = [{ text: 'SHELTER BUILT', x: 690, y: 485, color: '#8de4aa', timer: 999 }, { text: 'CAMPFIRE LIT', x: 900, y: 655, color: '#ffbd70', timer: 999 }, { text: 'STORAGE CHEST', x: 740, y: 850, color: '#8dd69d', timer: 999 }];
     return { screen: 'play', best: 0 };
   }
-  state.time = DAY_LENGTH * 0.75;
+  state.time = DAY_LENGTH * .105;
   state.phase = phaseFor(state.time);
-  state.player = createPlayer(1040, 680);
-  state.player.health = 82; state.player.hunger = 67;
-  state.inventory = createInventory({ wood: 5, stone: 4, fiber: 4, berries: 2, ember: 1 });
-  state.shelter = { x: 855, y: 535, radius: 120 }; state.wardCharges = 3;
-  state.enemy = createMurkling(1390, 585);
-  state.nodes.forEach((node) => { node.depleted = node.type === 'berries' && node.x < 1000; });
-  state.message = 'CAMP READY  ·  shelter raised  ·  Ember Ward charged  ·  something watches';
+  state.day = 3; state.nights = 2; state.weather = 'rain'; state.panel = 'field';
+  const player = createPlayer(1000, 700); player.health = 82; player.hunger = 43; player.stamina = 71; player.warmth = 29;
+  base(state, player, { wood: 5, stone: 4, fiber: 5, berries: 2, cooked: 2, torch: 1, tool: 1 },
+    { x: 880, y: 700, radius: 178, fuel: 73, lit: true, cooking: true },
+    { x: 690, y: 570, radius: 128 }, { x: 735, y: 810, stored: 18 },
+    [{ x: 680, y: 845, health: 100 }, { x: 850, y: 850, health: 100 }, { x: 1000, y: 775, health: 52 }],
+    [createWolf(1510, 500, 0), createWolf(1630, 810, 1)]);
+  // Run the same adjacent-wall action as E in live play; retain its real feedback.
+  world.tryGather();
+  const repairFx = state.fx;
+  state.focusNode = null;
+  state.actionHint = 'F  EAT COOKED MEAL  ·  T  LIGHT TORCH';
+  state.message = 'DAWN STORM  ·  eat hot food, repair the camp, and keep the ember alive';
   state.messageTimer = 999;
-  state.lastAction = 'Gathered bramble berries  ·  built a kindle shelter';
-  state.fx = [
-    { text: 'BRAMBLE BERRIES +2', x: 900, y: 820, color: '#f09ac1', timer: 999 },
-    { text: 'SHELTER RAISED', x: 855, y: 475, color: '#8de4aa', timer: 999 },
-    { text: 'WARD CHARGES 03', x: 1040, y: 610, color: '#ffbe70', timer: 999 },
-  ];
+  state.fx = [{ text: 'COOKING  ·  MEAL READY', x: 880, y: 645, color: '#f0a2ca', timer: 999 }, { text: 'RAIN  ·  WARMTH DRAIN', x: 1070, y: 380, color: '#9fd9e5', timer: 999 }, ...repairFx];
   return { screen: 'play', best: 0 };
 }

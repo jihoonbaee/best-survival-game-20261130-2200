@@ -1,64 +1,90 @@
-import { DAY_LENGTH, WORLD, phaseFor } from './config.js';
-import { craftWard, buildShelter } from './crafting.js';
+import { DAY_LENGTH, GOAL_NIGHTS, WALL, WORLD, phaseFor } from './config.js';
+import { RECIPES, costText, craftRecipe } from './crafting.js';
 import { createInventory } from './inventory.js';
-import { createMurkling, repelMurkling, updateMurkling } from './enemies.js';
+import { createWolf, repelWolf, updateWolf } from './enemies.js';
 import { createPlayer, updatePlayer } from './player.js';
 
 const NODE_SEED = [
-  ['wood', 885, 630, 'Fallen bough'], ['stone', 1240, 760, 'Blue flint'], ['fiber', 760, 770, 'Reed bundle'],
-  ['berries', 930, 845, 'Bramble patch'], ['wood', 1450, 480, 'Saltwood'], ['stone', 1545, 770, 'Moonstone'],
-  ['fiber', 610, 490, 'Tall reeds'], ['berries', 1310, 390, 'Night berries'], ['wood', 1780, 650, 'Driftwood'],
-  ['wood', 1670, 940, 'Tidefall timber'], ['wood', 1950, 780, 'Storm-bent limb'],
-  ['stone', 1460, 930, 'Silver flint'], ['stone', 1810, 1080, 'River glass'],
-  ['fiber', 670, 1000, 'Long marsh reeds'], ['fiber', 1170, 940, 'Redgrass bundle'],
-  ['berries', 1070, 900, 'Moonfruit bramble'],
+  ['wood', 790, 600, 'Pine tree'], ['stone', 1180, 520, 'River stone'], ['fiber', 710, 790, 'Reed bed'],
+  ['berries', 930, 825, 'Berry bush'], ['wood', 1390, 455, 'Cedar tree'], ['stone', 1535, 760, 'Slate rock'],
+  ['fiber', 570, 470, 'Tall reeds'], ['berries', 1300, 385, 'Night berries'], ['wood', 1780, 640, 'Driftwood'],
+  ['wood', 1660, 960, 'Storm pine'], ['wood', 1950, 780, 'Fallen tree'], ['stone', 1460, 930, 'Silver rock'],
+  ['stone', 1810, 1080, 'River glass'], ['fiber', 650, 1030, 'Long reeds'], ['fiber', 1170, 950, 'Redgrass'],
+  ['berries', 1060, 900, 'Moonfruit bush'], ['wood', 410, 820, 'Marsh pine'], ['stone', 420, 580, 'Mossy rock'],
+  ['berries', 530, 900, 'Wild berry bush'],
 ];
 
 function makeNodes() {
-  return NODE_SEED.map(([type, x, y, label], index) => ({ id: index, type, x, y, label, depleted: false, sway: index * 0.7 }));
+  return NODE_SEED.map(([type, x, y, label], index) => ({ id: index, type, x, y, label, depleted: false, sway: index * .7 }));
 }
 
 function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
 export function createWorld() {
   const state = {
-    time: DAY_LENGTH * 0.42,
-    day: 4,
+    time: DAY_LENGTH * .35,
+    day: 1,
+    nights: 0,
+    goalNights: GOAL_NIGHTS,
     player: createPlayer(),
-    inventory: createInventory({ wood: 1, stone: 0, fiber: 1, berries: 1, ember: 0 }),
+    inventory: createInventory({ wood: 2, stone: 1, fiber: 2, berries: 2, cooked: 0, torch: 0, tool: 0 }),
     nodes: makeNodes(),
-    enemy: createMurkling(),
+    wolves: [createWolf(1450, 520, 0), createWolf(1630, 780, 1)],
+    enemy: null,
+    campfire: null,
     shelter: null,
+    chest: null,
+    walls: [],
+    torches: [],
+    stored: { wood: 0, stone: 0, berries: 0, fiber: 0 },
     phase: 'DAYLIGHT',
     target: null,
-    wardCharges: 0,
     panel: 'field',
-    message: 'Find a bough and flint. The dusk bell is close.',
-    messageTimer: 5,
+    selectedRecipe: 'campfire',
+    message: 'Gather wood, stone, berries, and fiber before the first night.',
+    messageTimer: 6,
     flash: null,
     fx: [],
+    focusNode: 0,
+    actionHint: 'E  GATHER PINE TREE',
     over: false,
-    lastAction: 'No camp yet',
-    weather: 'mist',
+    victory: false,
+    lastAction: 'No camp yet · gather materials',
+    weather: 'clear',
+    weatherTimer: 22,
   };
+  state.enemy = state.wolves[0];
 
   function reset() {
-    state.time = DAY_LENGTH * 0.42;
-    state.day = 4;
+    state.time = DAY_LENGTH * .35;
+    state.day = 1;
+    state.nights = 0;
     state.player = createPlayer();
-    state.inventory = createInventory({ wood: 1, stone: 0, fiber: 1, berries: 1, ember: 0 });
+    state.inventory = createInventory({ wood: 2, stone: 1, fiber: 2, berries: 2, cooked: 0, torch: 0, tool: 0 });
     state.nodes = makeNodes();
-    state.enemy = createMurkling();
+    state.wolves = [createWolf(1450, 520, 0), createWolf(1630, 780, 1)];
+    state.enemy = state.wolves[0];
+    state.campfire = null;
     state.shelter = null;
-    state.phase = 'DAYLIGHT';
+    state.chest = null;
+    state.walls = [];
+    state.torches = [];
+    state.stored = { wood: 0, stone: 0, berries: 0, fiber: 0 };
+    state.phase = phaseFor(state.time);
     state.target = null;
-    state.wardCharges = 0;
-    state.message = 'Find a bough and flint. The dusk bell is close.';
-    state.messageTimer = 5;
+    state.panel = 'field';
+    state.selectedRecipe = 'campfire';
+    state.message = 'Gather wood, stone, berries, and fiber before the first night.';
+    state.messageTimer = 6;
     state.flash = null;
     state.fx = [];
+    state.focusNode = 0;
+    state.actionHint = 'E  GATHER PINE TREE';
     state.over = false;
-    state.lastAction = 'No camp yet';
+    state.victory = false;
+    state.lastAction = 'No camp yet · gather materials';
+    state.weather = 'clear';
+    state.weatherTimer = 22;
   }
 
   function say(message, color = '#f2e8cb') {
@@ -67,98 +93,220 @@ export function createWorld() {
     state.flash = { text: message, color, timer: 2.2 };
   }
 
-  function addFx(text, x, y, color = '#ffd27d') {
-    state.fx.push({ text, x, y, color, timer: 2.4 });
+  function addFx(textValue, x, y, color = '#ffd27d') {
+    state.fx.push({ text: textValue, x, y, color, timer: 2.4 });
   }
 
-  function tryGather() {
+  function nearestNode(maximum = 120) {
     let nearest = null;
-    let nearestDistance = 96;
+    let nearestDistance = maximum;
     for (const node of state.nodes) {
       if (node.depleted) continue;
       const d = distance(node, state.player);
       if (d < nearestDistance) { nearest = node; nearestDistance = d; }
     }
-    if (!nearest) { say('Move closer to a glowing resource node.', '#9db1ad'); return false; }
+    return nearest;
+  }
+
+  function tryStore() {
+    if (!state.chest || distance(state.chest, state.player) > 110) return false;
+    let amount = 0;
+    for (const name of ['wood', 'stone', 'berries', 'fiber']) {
+      const count = state.inventory.count(name);
+      if (count > 0) { state.inventory.remove(name, count); state.stored[name] += count; amount += count; }
+    }
+    if (!amount) { say('The chest is ready for gathered supplies.', '#9db1ad'); return true; }
+    state.lastAction = `Stored ${amount} gathered materials in the chest`;
+    addFx(`STORED +${amount}`, state.chest.x, state.chest.y - 32, '#8dd69d');
+    say(`Chest stocked. Camp stores ${state.stored.wood + state.stored.stone + state.stored.berries + state.stored.fiber} materials.`, '#8dd69d');
+    return true;
+  }
+
+  function nearestDamagedWall() {
+    let nearest = null;
+    let nearestDistance = WALL.repairRange;
+    for (const wall of state.walls) {
+      if (wall.health <= 0 || wall.health >= WALL.maxHealth) continue;
+      const d = distance(wall, state.player);
+      if (d < nearestDistance) { nearest = wall; nearestDistance = d; }
+    }
+    return nearest;
+  }
+
+  function tryGather() {
+    const wall = nearestDamagedWall();
+    if (wall) {
+      if (!state.inventory.remove('wood', 1)) { say('Wall repair needs 1 wood. Gather supplies first.', '#ff9f57'); return false; }
+      wall.health = WALL.maxHealth;
+      state.lastAction = 'Repaired wall to 100 health · spent 1 wood';
+      addFx('WALL REPAIRED 100/100 · -1 WOOD', wall.x, wall.y + 32, '#b9d4c6');
+      say('Wall repaired. One wood restores the barrier to full health.', '#b9d4c6');
+      updateHint();
+      return true;
+    }
+    if (state.campfire && distance(state.campfire, state.player) < 112 && state.inventory.count('wood') > 0) {
+      state.inventory.remove('wood', 1);
+      state.campfire.fuel = Math.min(100, state.campfire.fuel + 28);
+      state.campfire.lit = true;
+      state.lastAction = 'Fed the campfire with gathered wood';
+      addFx('FIRE FUEL +28', state.campfire.x, state.campfire.y - 38, '#ffbd67');
+      say('The campfire catches. Its light keeps the shadow wolves outside.', '#ffbd67');
+      return true;
+    }
+    if (tryStore()) return true;
+    const nearest = nearestNode();
+    if (!nearest) { say('Move closer to a tree, rock, reed bed, or berry bush.', '#9db1ad'); return false; }
     nearest.depleted = true;
-    state.inventory.add(nearest.type, nearest.type === 'berries' ? 2 : 1);
-    state.lastAction = `Gathered ${nearest.label.toLowerCase()}`;
-    const amount = nearest.type === 'berries' ? '+2' : '+1';
-    addFx(`${nearest.label} ${amount}`, nearest.x, nearest.y - 30, nearest.type === 'berries' ? '#f09ac1' : '#ffd27d');
-    say(`${nearest.label} gathered. Your hands are full of a plan.`, '#ffd27d');
+    const multiplier = state.inventory.count('tool') > 0 ? 2 : 1;
+    const amount = nearest.type === 'berries' ? 2 * multiplier : multiplier;
+    state.inventory.add(nearest.type, amount);
+    state.focusNode = null;
+    state.lastAction = `Gathered ${nearest.label.toLowerCase()}  +${amount} ${nearest.type}`;
+    addFx(`${nearest.label.toUpperCase()}  +${amount}`, nearest.x, nearest.y - 32, nearest.type === 'berries' ? '#f09ac1' : '#ffd27d');
+    say(`${nearest.label} gathered. Choose what the next night costs.`, '#ffd27d');
     return true;
   }
 
   function tryEat() {
-    if (!state.inventory.remove('berries', 1)) { say('No berries left. The hunger line is getting loud.', '#ff9f57'); return false; }
-    state.player.hunger = Math.min(100, state.player.hunger + 25);
-    state.player.health = Math.min(100, state.player.health + 3);
-    state.lastAction = 'Ate bramble berries';
-    addFx('HUNGER +25', state.player.x, state.player.y - 42, '#f09ac1');
-    say('Bramble berries: sharp, sweet, enough.', '#f09ac1');
+    if (state.inventory.remove('cooked', 1)) {
+      state.player.hunger = Math.min(100, state.player.hunger + 38);
+      state.player.health = Math.min(100, state.player.health + 6);
+      state.player.warmth = Math.min(100, state.player.warmth + 20);
+      state.lastAction = 'Ate a cooked field meal';
+      addFx('MEAL  +38 HUNGER', state.player.x, state.player.y - 42, '#f09ac1');
+      say('Hot cooked food restores hunger, warmth, and a little health.', '#f09ac1');
+      return true;
+    }
+    if (!state.inventory.remove('berries', 1)) { say('No food left. Gather berries or cook a meal.', '#ff9f57'); return false; }
+    state.player.hunger = Math.min(100, state.player.hunger + 22);
+    state.player.health = Math.min(100, state.player.health + 2);
+    state.lastAction = 'Ate wild berries';
+    addFx('BERRIES  +22 HUNGER', state.player.x, state.player.y - 42, '#f09ac1');
+    say('Berries buy time. Cook them at camp for a stronger meal.', '#f09ac1');
+    return true;
+  }
+
+  function tryUseTorch() {
+    if (!state.inventory.remove('torch', 1)) { say('Craft a torch first: 1 wood + 1 fiber.', '#ff9f57'); return false; }
+    state.torches.push({ x: state.player.x + state.player.facing * 18, y: state.player.y + 6, life: 42, radius: 128 });
+    state.lastAction = 'Lit a portable torch';
+    say('Torch lit. Portable light lasts 42 seconds.', '#ffbd67');
+    return true;
+  }
+
+  function tryCraft(id = state.selectedRecipe) {
+    const recipe = RECIPES[id];
+    if (!recipe) return false;
+    state.selectedRecipe = id;
+    if (id === 'campfire' && state.campfire) { say('Campfire already built. Feed it wood with E.', '#ffbd67'); return false; }
+    if (id === 'shelter' && state.shelter) { say('Shelter already standing. Its pocket heals you at night.', '#8de4aa'); return false; }
+    if (id === 'chest' && state.chest) { say('Storage chest already placed beside camp.', '#8de4aa'); return false; }
+    if (!craftRecipe(state.inventory, id)) { say(`${recipe.name} needs ${costText(recipe.costs)}.`, '#ff9f57'); return false; }
+    if (id === 'campfire') {
+      state.campfire = { x: state.player.x - 92, y: state.player.y + 8, radius: 178, fuel: 100, lit: true };
+      state.lastAction = 'Built and lit a campfire';
+      addFx('CAMPFIRE LIT', state.campfire.x, state.campfire.y - 42, '#ffbd67');
+      say('Campfire lit. Its radius warms you and turns wolves away.', '#ffbd67');
+    } else if (id === 'shelter') {
+      state.shelter = { x: state.player.x - 180, y: state.player.y - 86, radius: 128 };
+      state.lastAction = 'Built a shelter beside the fire';
+      addFx('SHELTER BUILT', state.shelter.x, state.shelter.y - 48, '#8de4aa');
+      say('Shelter raised. Stay inside its radius to recover health.', '#8de4aa');
+    } else if (id === 'wall') {
+      state.walls.push({ x: state.player.x - 52, y: state.player.y + 44, health: WALL.maxHealth });
+      state.lastAction = 'Built a wall segment around camp';
+      addFx('WALL BUILT', state.player.x - 52, state.player.y + 12, '#b9d4c6');
+      say('Wall segment placed. Build a ring while the daylight lasts.', '#b9d4c6');
+    } else if (id === 'chest') {
+      state.chest = { x: state.player.x - 42, y: state.player.y + 60, stored: 0 };
+      state.lastAction = 'Placed a storage chest';
+      addFx('STORAGE READY', state.chest.x, state.chest.y - 28, '#8dd69d');
+      say('Storage chest placed. Press E beside it to stash materials.', '#8dd69d');
+    } else if (id === 'torch') {
+      state.lastAction = 'Crafted two portable torches';
+      addFx('TORCH ×2', state.player.x, state.player.y - 44, '#ffbd67');
+      say('Two torches crafted. T lights one when the path gets dark.', '#ffbd67');
+    } else if (id === 'cooked') {
+      state.lastAction = 'Cooked a berry field meal';
+      addFx('COOKED MEAL +1', state.player.x, state.player.y - 44, '#f09ac1');
+      say('Cooked food is worth more hunger and warmth than raw berries.', '#f09ac1');
+    } else if (id === 'tool') {
+      state.lastAction = 'Crafted a stone tool';
+      addFx('STONE TOOL READY', state.player.x, state.player.y - 44, '#bfe4df');
+      say('Stone tool ready. Gathered nodes now yield double materials.', '#bfe4df');
+    }
     return true;
   }
 
   function moveTo(point) {
-    state.target = { x: Math.max(80, Math.min(WORLD.width - 80, point.x)), y: Math.max(90, Math.min(WORLD.height - 80, point.y)) };
+    state.target = { x: Math.max(80, Math.min(WORLD.width - 80, point.x)), y: Math.max(120, Math.min(WORLD.height - 80, point.y)) };
   }
 
-  function tryCraft() {
-    if (!craftWard(state.inventory)) { say('The ward needs 2 driftwood, 2 flint, and 1 reed fiber.', '#ff9f57'); return false; }
-    state.wardCharges = Math.min(3, state.wardCharges + 3);
-    state.lastAction = 'Forged an Ember Ward';
-    addFx('EMBER WARD READY', state.player.x, state.player.y - 45, '#ffb168');
-    say('Ember Ward forged. It turns one bite of dark into distance.', '#ffb168');
-    return true;
-  }
-
-  function tryBuild() {
-    if (state.shelter) { say('The kindle shelter is already standing. Stay within its glow.', '#6fbd87'); return false; }
-    if (!buildShelter(state.inventory)) { say('Shelter needs 4 driftwood, 2 flint, and 3 reed fiber.', '#ff9f57'); return false; }
-    state.shelter = { x: state.player.x - 92, y: state.player.y - 72, radius: 120 };
-    state.lastAction = 'Built a kindle shelter';
-    addFx('SHELTER RAISED', state.shelter.x, state.shelter.y - 45, '#6fbd87');
-    say('Kindle shelter raised. Night can find you, but it cannot own you.', '#8de4aa');
-    return true;
+  function updateHint() {
+    state.focusNode = null;
+    if (nearestDamagedWall()) { state.actionHint = 'E  REPAIR WALL  ·  1 WOOD'; return; }
+    if (state.campfire && distance(state.campfire, state.player) < 112 && state.inventory.count('wood') > 0) { state.actionHint = 'E  ADD WOOD  ·  F  EAT'; return; }
+    if (state.chest && distance(state.chest, state.player) <= 110) { state.actionHint = 'E  STORE GATHERED MATERIALS'; return; }
+    const node = nearestNode(108);
+    if (node) { state.focusNode = node.id; state.actionHint = `E  GATHER ${node.label.toUpperCase()}`; return; }
+    state.actionHint = state.phase === 'NIGHT' ? 'F  EAT  ·  T  LIGHT TORCH  ·  FIND FIRE' : 'E  GATHER  ·  C  CRAFT  ·  I  OPEN KIT';
   }
 
   function update(dt, direction) {
-    if (state.over) return;
+    if (state.over || state.victory) return;
+    const oldPhase = state.phase;
     state.time += dt;
-    if (state.time >= DAY_LENGTH) { state.time -= DAY_LENGTH; state.day += 1; say(`Dawn on day ${state.day}. The marsh remembers.`, '#ffd27d'); }
+    if (state.time >= DAY_LENGTH) {
+      state.time -= DAY_LENGTH;
+      state.day += 1;
+    }
     state.phase = phaseFor(state.time);
+    if (oldPhase === 'NIGHT' && state.phase === 'DAWN') {
+      state.nights += 1;
+      say(`Dawn after night ${state.nights}. ${Math.max(0, GOAL_NIGHTS - state.nights)} more to survive.`, '#ffd27d');
+      if (state.nights >= state.goalNights) { state.victory = true; say('Seven nights survived. The ember holds.', '#8de4aa'); return; }
+    }
+    state.weatherTimer -= dt;
+    if (state.weatherTimer <= 0) {
+      state.weather = state.weather === 'rain' ? 'clear' : 'rain';
+      state.weatherTimer = state.weather === 'rain' ? 22 : 30;
+      say(state.weather === 'rain' ? 'Rain rolls across the marsh. Warmth drains faster.' : 'The storm passes. Gather before the next dark.', state.weather === 'rain' ? '#9fd9e5' : '#ffd27d');
+    }
     const sheltered = Boolean(state.shelter && distance(state.shelter, state.player) < state.shelter.radius);
     let movement = direction;
     if (movement.x === 0 && movement.y === 0 && state.target) {
       const dx = state.target.x - state.player.x;
       const dy = state.target.y - state.player.y;
       const distanceToTarget = Math.hypot(dx, dy);
-      if (distanceToTarget < 40) {
-        state.target = null;
-        tryGather();
-      } else movement = { x: dx / distanceToTarget, y: dy / distanceToTarget };
+      if (distanceToTarget < 40) { state.target = null; tryGather(); }
+      else movement = { x: dx / distanceToTarget, y: dy / distanceToTarget };
     } else if (movement.x !== 0 || movement.y !== 0) state.target = null;
     updatePlayer(state.player, movement, dt, sheltered);
-    state.player.hunger = Math.max(0, state.player.hunger - dt * (state.phase === 'NIGHT' ? 0.075 : 0.045));
-    if (state.player.hunger <= 0) state.player.health = Math.max(0, state.player.health - dt * 1.4);
-    const attack = updateMurkling(state.enemy, state.player, dt, state.phase === 'NIGHT', sheltered);
-    if (attack) {
-      if (state.wardCharges > 0) {
-        state.wardCharges -= 1;
-        repelMurkling(state.enemy, state.player);
-        addFx('WARD FLARE  −1', state.player.x, state.player.y - 58, '#ffbe70');
-        say('The Ember Ward flares. One more night, bought with gathered things.', '#ffbe70');
-      } else if (state.player.invulnerable <= 0) {
-        state.player.health = Math.max(0, state.player.health - attack.damage);
-        state.player.invulnerable = 1.1;
-        addFx(`-${attack.damage} HEALTH`, state.player.x, state.player.y - 45, '#ff6b77');
-        say('The Murkling got through. Build light, or keep moving.', '#ff8290');
-      }
+    state.player.hunger = Math.max(0, state.player.hunger - dt * (state.phase === 'NIGHT' ? .09 : .052));
+    if (state.player.hunger <= 0) state.player.health = Math.max(0, state.player.health - dt * 1.5);
+    const nearFire = Boolean(state.campfire?.lit && distance(state.campfire, state.player) < state.campfire.radius);
+    const warmthDrain = state.weather === 'rain' ? .48 : state.phase === 'NIGHT' ? .16 : .035;
+    state.player.warmth = Math.max(0, Math.min(100, state.player.warmth + (nearFire ? 1.7 : sheltered ? .38 : -warmthDrain) * dt));
+    if (state.player.warmth <= 0) state.player.health = Math.max(0, state.player.health - dt * 1.1);
+    if (state.campfire?.lit) {
+      state.campfire.fuel -= dt * (state.phase === 'NIGHT' ? .22 : .06);
+      if (state.campfire.fuel <= 0) { state.campfire.fuel = 0; state.campfire.lit = false; say('The campfire went dark. Feed it wood before the wolves close in.', '#ff6b77'); }
     }
-    if (state.player.health <= 0) { state.over = true; say('The marsh goes quiet. Press R to rekindle the run.', '#ff6b77'); }
+    const attack = state.wolves.map((wolf) => updateWolf(wolf, state.player, dt, state.phase === 'NIGHT', sheltered, state.campfire, state.walls)).find(Boolean);
+    state.walls = state.walls.filter((wall) => wall.health > 0);
+    if (attack && state.player.invulnerable <= 0) {
+      state.player.health = Math.max(0, state.player.health - attack.damage);
+      state.player.invulnerable = 1.1;
+      addFx(`-${attack.damage} HEALTH`, state.player.x, state.player.y - 45, '#ff6b77');
+      say('A shadow wolf got through. Firelight buys distance; keep it fed.', '#ff8290');
+    }
+    for (const torch of state.torches) torch.life -= dt;
+    state.torches = state.torches.filter((torch) => torch.life > 0);
+    if (state.player.health <= 0 || state.player.warmth <= 0) { state.over = true; say('The marsh goes quiet. Press R to rekindle the run.', '#ff6b77'); }
     state.messageTimer = Math.max(0, state.messageTimer - dt);
     if (state.flash) { state.flash.timer -= dt; if (state.flash.timer <= 0) state.flash = null; }
     state.fx = state.fx.filter((item) => { item.timer -= dt; item.y -= dt * 12; return item.timer > 0; });
+    updateHint();
   }
 
   return {
@@ -167,9 +315,11 @@ export function createWorld() {
     update,
     tryGather,
     tryEat,
+    tryUseTorch,
     tryCraft,
-    tryBuild,
+    tryBuild() { return tryCraft('shelter'); },
     moveTo,
+    updateHint,
     isSheltered() { return Boolean(state.shelter && distance(state.shelter, state.player) < state.shelter.radius); },
   };
 }

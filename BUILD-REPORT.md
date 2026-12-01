@@ -135,3 +135,55 @@ This follow-up changed screenshot shipping only; the game was not rebuilt or cha
 | `4-day.png` | 122,936 | `f50f504d3b6302644b2253fa33e250c74af733ec943d74c71533b37394ba730c` |
 
 `out/dossier.json` parses, contains the same four screenshots in filename order with matching sizes and image hashes, and has SHA-256 `2cf9d451a58e6197c46c940dc329fbd7593dd5c9fc9eaa8c2cede7588819e77e`, matching the earlier dossier. All four repository `.b64` files were confirmed to be ASCII with no line terminators.
+
+## v2 iteration
+
+Verified December 1, 2026 at 11:07 UTC with Node.js **24.22.1** and headless Chromium **140.0.7339.16**. This section records the current v2 artifact; the earlier screenshot and output measurements describe v1.
+
+The v2 changes from v1 are:
+
+- Four survival stats: **health, hunger, stamina, and warmth**. Movement spends stamina; resting restores it. Food and camp conditions affect survival.
+- A **seven-night survival goal**, with night progress in the HUD and a victory state after the seventh dawn.
+- Alternating **clear weather and rain**, with rain draining warmth faster. The campfire and shelter restore warmth; cold puts health under pressure.
+- **Shadow wolves** replace the original Murkling encounter. Lit campfire radius repels wolves, which approach again outside the light as fuel burns down.
+- **Seven crafting recipes**: campfire, two torches, shelter, wall segment, cooked food, stone tool, and storage chest. Tools double gathered yields; torches provide temporary portable light.
+- **Wall collision, damage, destruction, and repair**: wolves stop at wall segments and attack the barrier; damaged walls can be repaired with E and one wood.
+- A **storage chest** that accepts gathered wood, stone, berries, and fiber through E when nearby.
+- **Cooking** spends berries and wood on a field meal. F consumes a cooked meal before raw berries and restores hunger, warmth, and some health.
+
+The repair work adds swept wall collision in `game/src/enemies.js`, using the segment bounds expanded by the wolf radius. Sweeping the full movement path prevents tunneling during larger time steps. A blocked wolf drains **12 wall health per second** and cannot attack the player through the barrier. Firelight repulsion also respects walls. `game/src/world.js` removes segments at zero health after wolves update.
+
+Standing within **96 world units** of a damaged wall and pressing **E** repairs the nearest segment to **100 health** for exactly **1 carried wood**. Repair takes priority over adding firewood, storing supplies, and gathering. With no wood, repair reports the missing material and leaves the wall unchanged. Intact, destroyed, and distant walls cannot consume repair wood. The contextual prompt reads `E REPAIR WALL · 1 WOOD` when this action is available; fire and storage prompts follow the same priority as their real interactions. Damaged walls display their remaining health.
+
+The dawn/rain scene now places a damaged wall beside the player and calls the same `world.tryGather()` action that E uses in live play. That action changes the wall from **52 to 100 health** and the pack from **5 to 4 wood**, and supplies the actual `WALL REPAIRED 100/100 · -1 WOOD` feedback and field note shown in the capture.
+
+Only `screenshots/4-day.png` and its `.png.b64` were recaptured during this repair session. The dawn, rain, cooking supplies, cold player, fire, shelter, and chest staging are retained. The adjacent repaired segment replaces the previously distant segment. Chromium captured the game directly at a **1100 × 800 CSS viewport with device scale 0.8**, producing the same **880 × 640** PNG dimensions as the other v2 images. The PNG was visually inspected.
+
+| Screenshot | Dimensions | PNG bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| `1-cover.png` | 880 × 640 | 174,157 | `8fee14ff6957f3616ca3907828e54856c29718be7d14d3b3491139b2cf9e5b7f` |
+| `2-night.png` | 880 × 640 | 199,849 | `254154dbc2a4de12a623acddf9c421a0d8985784f3b9f18454cf647be2fa0cc4` |
+| `3-craft.png` | 880 × 640 | 183,571 | `e61cc010bfc65fb3ec3b89db0a61ba3f2529e2125eee9f19ad8154479a7c5ef6` |
+| `4-day.png` | 880 × 640 | 180,255 | `e2d056b3509969d9af09479417feca048a3fa00f0d5165a9440bcadc620ccf91` |
+
+**Screenshot checks: PASS.** Every PNG is below **262,144 bytes**. PNG signatures, dimensions, chunk bounds and CRCs, final IEND chunks, and inflated image-data lengths pass validation. All four `.png.b64` files are canonical single-line ASCII with no line terminators and decode byte for byte to their PNGs. The first three PNGs and their base64 files have the same sizes and SHA-256 values as the incoming finish-session manifest.
+
+The repeatable simulation regression check is:
+
+```sh
+node tests/wall-repair.mjs
+```
+
+**Wall repair test: PASS.** At night, a wolf adjacent to a wall remained blocked at **y = 786** while the wall fell from **100 to 76 health over 120 steps / 2 seconds**. Player health stayed at **100**. Repair restored the wall to **100** and spent exactly **1 wood**. Further checks pass for zero-health removal, wolf movement through the cleared space, missing wood, repair range, intact walls, repair priority beside fire/storage, unchanged fire fueling and storage actions, wall crafting costs, collision from six directions with a large time step, nearest-wall selection, firelight repulsion, and the dawn scene's real repair.
+
+A separate headless Chromium test loaded the **normal game page**, staged the same night encounter, and observed wall health **100 → 76**, wolf position **y = 786**, and player health **100**. Sending actual DevTools **KeyE keydown/keyup** events through the game's input handler restored wall health **76 → 100** and changed carried wood **2 → 1**. It then confirmed zero-health removal and the wolf advancing past the destroyed wall to approximately **y = 730.08**. The normal page and all four screenshot scenes loaded with **0 console errors, 0 uncaught exceptions, 0 failed requests, 0 HTTP errors, and 0 external requests**. Changed JavaScript modules and the regression script pass syntax checks.
+
+**Determinism: PASS.** `main.ts` ran twice with separate fresh `MAKEFUN_OUTPUT_DIR` directories. Both exited **0**, in approximately **385 ms** and **315 ms**. Sorted manifests compare relative paths, entry types, file sizes, and SHA-256: all **17 output files** are byte-identical, covering **12 game files, 4 PNGs, and the dossier**. The output also has three directories. The verified output was copied to `out/` and its manifest matches the fresh builds.
+
+**Vendor dossier rebuild: PASS.** Calling `buildDossier` from `vendor/makefun-game.ts` with the caps from `main.ts` reproduced the dossier bytes exactly for both output directories. The dossier parses as `makefun/dossier/v1`, includes all four images in filename order with matching hashes and decoded bytes, and uses cover index 0. Its source text is **66,699 UTF-8 bytes**.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `out/dossier.json` | **1,052,343** | `c39031ae6f53126bd4cdf3c1b181938eaacac8b6a41b1ee4c369d354fa04a258` |
+
+The dossier remains below **1,572,864 bytes**. Complete output file bytes total **1,856,039**. The build entry and vendor library retain their incoming hashes. Verification manifests and browser results are saved under `/tmp/opencode/`, with the two fresh build manifests and dossier result in `/tmp/opencode/survival-v2-LLc1Fr/`.
