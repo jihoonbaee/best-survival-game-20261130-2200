@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover.png", "query": "?shot=cover" },
+  { "name": "2-night.png", "query": "?shot=night" },
+  { "name": "3-craft.png", "query": "?shot=craft" },
+  { "name": "4-day.png", "query": "?shot=day" }
+]
