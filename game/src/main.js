@@ -15,6 +15,7 @@ function announce(message) { status.textContent = message; }
 
 function paintShot(name) {
   const staged = stageShot(name, world);
+  world.state.started = true;
   window.__ashlight = { world };
   let passes = 0;
   const paint = () => {
@@ -36,10 +37,19 @@ function play() {
   const action = (message) => { if (message !== lastAnnounced) { announce(message); lastAnnounced = message; } };
   const frame = (now) => {
     requestAnimationFrame(frame);
+    if (!world.state.started) {
+      const began = input.consumeAny() || Boolean(input.consumeClick());
+      if (began) {
+        world.state.started = true;
+        announce('Click or press Enter to begin. Move with WASD or arrows. E gathers.');
+      }
+      renderer.draw(world.state);
+      return;
+    }
     accumulator += Math.min(.25, (now - previous) / 1000);
     previous = now;
-    if (input.consume('KeyR') && world.state.over) world.reset();
-    if (!world.state.over) {
+    if ((world.state.over || world.state.victory) && (input.consume('KeyR') || input.consumeClick())) world.reset();
+    if (!world.state.over && !world.state.victory) {
       if (input.consume('KeyE')) world.tryGather();
       if (input.consume('KeyC')) world.tryCraft();
       if (input.consume('KeyB')) world.tryBuild();

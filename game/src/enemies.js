@@ -3,7 +3,11 @@ import { WALL } from './config.js';
 function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
 export function createWolf(x = 1450, y = 520, variant = 0) {
-  return { x, y, radius: 23, health: 100, attackTimer: 1.8 + variant * .5, pulse: variant * .8, alert: 0, retreat: 0, variant };
+  return { x, y, radius: 23, health: 100, maxHealth: 100, attackTimer: 1.8 + variant * .5, pulse: variant * .8, alert: 0, retreat: 0, hesitate: 0, stun: 0, trapTimer: 0, isAlpha: false, variant };
+}
+
+export function createAlpha(x = 1600, y = 520) {
+  return { x, y, radius: 34, health: 300, maxHealth: 300, attackTimer: 1.6, pulse: 2.1, alert: 1, retreat: 0, hesitate: 0, stun: 0, trapTimer: 0, isAlpha: true, variant: 3 };
 }
 
 // Sweep the wolf's full radius against each segment, including large time steps.
@@ -51,16 +55,24 @@ export function updateWolf(wolf, player, dt, night, sheltered, campfire, walls =
   wolf.pulse += dt;
   wolf.attackTimer -= dt;
   wolf.retreat = Math.max(0, wolf.retreat - dt);
+  wolf.hesitate = Math.max(0, (wolf.hesitate ?? 0) - dt);
+  wolf.stun = Math.max(0, (wolf.stun ?? 0) - dt);
+  wolf.trapTimer = Math.max(0, (wolf.trapTimer ?? 0) - dt);
   if (wolf.retreat > 0) return null;
+  if (wolf.stun > 0 || wolf.hesitate > 0) {
+    wolf.alert = Math.max(wolf.alert, .35);
+    return null;
+  }
   const distanceToPlayer = distance(wolf, player) || 1;
   wolf.alert = Math.max(0, Math.min(1, 1 - distanceToPlayer / 560));
-  const inFirelight = Boolean(night && campfire?.lit && distance(wolf, campfire) < campfire.radius * .92);
+  const deterrence = campfire?.deterRadius ?? campfire?.radius;
+  const inFirelight = Boolean(night && campfire?.lit && distance(wolf, campfire) < deterrence * .92);
   if (inFirelight) {
     pushAway(wolf, campfire, 66 * dt, walls);
     wolf.alert = Math.min(1, wolf.alert + .25);
     return null;
   }
-  const speed = night ? 55 + wolf.variant * 8 : 12;
+  const speed = wolf.isAlpha ? (night ? 95 : 22) : night ? 55 + wolf.variant * 8 : 12;
   const shelterGap = sheltered ? 150 : 0;
   if (distanceToPlayer > 66 + shelterGap) {
     const dx = player.x - wolf.x;
@@ -76,7 +88,7 @@ export function updateWolf(wolf, player, dt, night, sheltered, campfire, walls =
   }
   if (distanceToPlayer < 76 && wolf.attackTimer <= 0 && !sheltered) {
     wolf.attackTimer = night ? 2.1 : 4;
-    return { damage: night ? 12 : 6 };
+    return { damage: wolf.isAlpha ? (night ? 22 : 12) : night ? 12 : 6 };
   }
   return null;
 }

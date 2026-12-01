@@ -6,6 +6,10 @@ export const RECIPES = {
   cooked: { name: 'Cooked food', short: 'big hunger + warmth recovery', costs: { berries: 1, wood: 1 } },
   tool: { name: 'Stone tool', short: 'gather two resources at once', costs: { wood: 2, stone: 3, fiber: 1 } },
   chest: { name: 'Storage chest', short: 'stash gathered supplies at camp', costs: { wood: 5, stone: 2 } },
+  hearth: { name: 'Hearth upgrade', short: 'bigger light, warmth, and wolf deterrence', costs: { wood: 6, stone: 4 } },
+  lodge: { name: 'Lodge upgrade', short: 'the largest firelight and warmth ring', costs: { wood: 10, stone: 7 } },
+  spike: { name: 'Spike trap', short: 'damages wolves that step across it', costs: { wood: 2, stone: 2 } },
+  snare: { name: 'Snare trap', short: 'stuns a wolf for three seconds', costs: { wood: 2, fiber: 3 } },
 };
 
 function canPay(inventory, costs) {

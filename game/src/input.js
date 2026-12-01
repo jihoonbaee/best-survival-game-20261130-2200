@@ -39,6 +39,11 @@ export function createInput(canvas) {
       pointer.clicked = false;
       return { x: pointer.x, y: pointer.y };
     },
+    consumeAny() {
+      if (pressed.size === 0) return false;
+      pressed.clear();
+      return true;
+    },
     held(code) { return held.has(code); },
   };
 }
