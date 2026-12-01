@@ -187,3 +187,74 @@ A separate headless Chromium test loaded the **normal game page**, staged the sa
 | `out/dossier.json` | **1,052,343** | `c39031ae6f53126bd4cdf3c1b181938eaacac8b6a41b1ee4c369d354fa04a258` |
 
 The dossier remains below **1,572,864 bytes**. Complete output file bytes total **1,856,039**. The build entry and vendor library retain their incoming hashes. Verification manifests and browser results are saved under `/tmp/opencode/`, with the two fresh build manifests and dossier result in `/tmp/opencode/survival-v2-LLc1Fr/`.
+
+## v3 iteration (final)
+
+Verified December 1, 2026 at approximately 20:00 UTC with Node.js **24.22.1** and headless Chromium **140.0.7339.16**. This section describes the current v3 artifact. Earlier v1/v2 measurements remain above as historical records.
+
+### What changed in v3
+
+- **Campfire tiers are now playable and visually distinct.** `campfire → hearth → lodge` widen light, warmth, and wolf deterrence. The renderer draws larger stone rings, extra flame tongues, log structures, tier lamps at the lodge, and a tier name on the fuel label.
+- **The camp dog is drawn and functional.** It follows the survivor, wags its tail, and shows a bouncing `! WOOF` warning bubble while `dog.warning` is active. A bark makes nearby wolves hesitate.
+- **Spike and snare traps are drawn.** Spikes show remaining uses and a warning-red tint; snares show a rope loop and cool-blue pulse. Both appear in the staged scenes.
+- **The alpha wolf has a dedicated health bar.** At night seven a larger, red-aura alpha with 300 HP spawns. Its name, current/max health, and health fill stay visible above the wolf. Normal wolves show a small bar only after taking damage.
+- **Title, victory, and death screens were completed.** The title screen shows *Ashlight: Emberfall*, “Survive 7 nights”, the full control list, and “Click or press Enter to begin”. Victory and death overlays now show nights survived, day reached, final fire tier, supplies carried, shelter/walls, and a final score, with R/click restart from either end state.
+- **Damage shakes the screen.** Taking a wolf hit sets `state.shake`; the renderer offsets the world layer with a decaying oscillation while the HUD stays readable.
+- **The crafting menu lists all 11 recipes**, including hearth, lodge, spike, and snare. Rows compact automatically so the full list fits at 880 × 640.
+- **Staged scenes now showcase the new systems.** Cover/night/craft/day include the dog, a hearth, and two traps; the night scene adds a damaged alpha with its health bar. The dawn scene still performs the real wall-repair action and preserves the v2 regression assertions.
+
+### Files touched or added
+
+| File | v3 role |
+| --- | --- |
+| `game/src/render.js` | Dog, traps, alpha health bar, tiered campfires, title/overlay/score, screen shake |
+| `game/src/world.js` | `shake` state, damage trigger, decay, reset |
+| `game/src/shots.js` | Dog/trap/hearth/alpha staging while keeping wall-repair assertions |
+| `game/src/main.js` | Restart from victory as well as death; click/Enter title start remains |
+| `tests/v3-features.mjs` | Campfire tiers, dog bark, spike/snare, alpha spawn, seventh-dawn victory |
+| `shots/1-cover.png` … `4-day.png` | Final 880 × 640 captures |
+| `screenshots/*.png` + `.png.b64` | Hand-in copies decoded by `main.ts` |
+| `README.md` | v3 feature/controls description with the three required badges |
+
+### Tests
+
+```sh
+node tests/wall-repair.mjs
+node tests/v3-features.mjs
+for f in game/src/*.js; do node --check "$f"; done
+```
+
+**Both test files exit 0.** The wall-repair regression retains its v2 result (2-second night damage 100 → 76, player health 100, repair 76 → 100 for 1 wood, destruction, range/priority, six-direction swept collision, firelight, wall crafting, and dawn real repair). The new v3 test passes campfire tier progression, dog bark warning, spike damage/use, snare 3-second stun/removal, night-seven alpha spawn at 300 HP, and seventh-dawn victory. All ten game modules pass `node --check`.
+
+### Screenshots (880 × 640)
+
+Captured from the game's own `?shot=` scenes through Chromium DevTools at a 1257 × 914 CSS viewport with device scale **0.7**, producing **880 × 640** PNGs (the same browser-downscale approach used for v2). Each capture waited for `window.__shotReady`, then took two animation frames before `Page.captureScreenshot`. No image was resized or composited after capture.
+
+| File | Scene | Dimensions | Bytes | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| `shots/1-cover.png` | `?shot=cover` | 880 × 640 | 209,028 | `f76204fe464b50c3bcfbe2c5b1098f74970a341de4bab238b757bcb27cd7c443` |
+| `shots/2-night.png` | `?shot=night` | 880 × 640 | 238,806 | `2d596ee4586fedfc1022843ea4d8dfa6fc989a9025741a447ec175341eb7f53e` |
+| `shots/3-craft.png` | `?shot=craft` | 880 × 640 | 244,241 | `2e03e07e9c9142bd015699ba80b3cf61506d77041660b444ad32aef5bd6de66f` |
+| `shots/4-day.png` | `?shot=day` | 880 × 640 | 233,482 | `5ef27ba2d33353fe49b6ec25db3112d615e35eb28c3fefa82715785dd9af4a36` |
+
+**Screenshot checks: PASS.** Every image is greater than 10 KB and below the 262,144-byte dossier cap. PNG signatures, dimensions, chunk bounds and CRCs, a final IEND, and inflated IDAT lengths all pass. The four `screenshots/*.png.b64` files are canonical single-line ASCII with no line terminators and decode byte for byte to the PNGs. Pixel sampling confirms non-blank captures (**25,741–29,697 unique RGB colors**). The scene state at capture time was: cover DAYLIGHT with dog/traps/hearth, night NIGHT with 4 wolves including alpha and 2 traps, craft with panel `craft`, day DAWN with the real repaired wall.
+
+### Browser verification
+
+The normal page (no query) loads with `started = false`, so the title screen path is live. The same running renderer was then driven into victory and death states and captured: both overlays and the shake path render without exceptions. Across the four shot scenes, the title page, and both overlays: **0 console errors, 0 uncaught exceptions, 0 failed requests, 0 HTTP errors, and 0 external requests**. Only the local static game, modules, and styles were requested.
+
+### Build and artifact
+
+`MAKEFUN_OUTPUT_DIR=/tmp/opencode/out-v3 node main.ts` exited **0** and wrote **17 files** (12 game files, 4 PNGs, 1 dossier) plus 3 directories. Running the same build into a second fresh directory produced byte-identical files.
+
+| Artifact | Value |
+| --- | --- |
+| `out/dossier.json` | **1,334,840 bytes** (limit 1,572,864) |
+| Dossier schema | `makefun/dossier/v1`, cover index **0** |
+| Dossier images | all four PNGs in filename order with matching SHA-256 |
+| Dossier source text | **98,299 UTF-8 bytes** (limit 163,840) |
+| Complete output bytes | **2,357,860** (limit 67,108,864) |
+| Game files | **12** / **97,463 bytes**; longest path 16 bytes |
+| Dossier SHA-256 | `70cfff353975ae865ce63b339d33b5386555bd0362a4ecbd754d635c525a44a8` |
+
+Determinism: the two fresh builds compare identical on relative path, entry type, file size, and SHA-256 for all 17 output files. The vendored `makefun-game.ts` was not modified.
